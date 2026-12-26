@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Lectura pública; escritura solo para los administradores (cámbialos por tus correos).
+    match /horariosU/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email in ['admin@tu-dominio.com'];
+    }
+  }
+}
