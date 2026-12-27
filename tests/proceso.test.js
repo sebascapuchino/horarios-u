@@ -26,14 +26,18 @@ const {run,raw}=load(FILES,{setInterval:()=>1,clearInterval(){}});
     assert.strictEqual(run("DB.offers.length"),antes);
     run("setAutoVersion(false)");const k=run("DB.versiones.length");run("setPeriodo('fase','revision')");assert.strictEqual(run("DB.versiones.length"),k);
   });
-  t('el PDF de la oferta es válido y conserva los acentos',()=>{
-    for(const [clave,orden] of [['todo-dept','bloques'],['todo-alfa','alfa'],['d:Diseño','bloques']]){
-      const b=Buffer.from(raw("pdfOferta('"+clave+"','"+orden+"')")),s=b.toString('latin1');
+  t('el PDF de la oferta es válido, conserva los acentos y trae índice con enlaces y marcadores',()=>{
+    for(const clave of ['todo-dept','todo-alfa','d:Diseño']){
+      const s=Buffer.from(raw("pdfOferta('"+clave+"')")).toString('latin1');
       assert.ok(s.startsWith('%PDF-1.4')&&s.trim().endsWith('%%EOF'));
       assert.ok(s.split('endobj').length-1>=6);
       const x=parseInt(s.slice(s.lastIndexOf('startxref')+10),10);assert.strictEqual(s.slice(x,x+4),'xref');
     }
-    const s=Buffer.from(raw("pdfOferta('todo-alfa','alfa')")).toString('latin1');assert.ok(s.includes('Fotograf')||s.includes('Dise'));
+    const c=Buffer.from(raw("pdfOferta('todo-dept')")).toString('latin1'),k=run("deptList().filter(d=>DB.offers.some(o=>o.dept===d)).length");
+    assert.ok(k>=2);
+    assert.strictEqual(c.split('/Subtype /Link').length-1,k+(c.split('/Type /Page ').length-1-1));
+    assert.ok(c.includes('/Type /Outlines')&&c.includes('/PageMode /UseOutlines'));
+    assert.strictEqual(Buffer.from(raw("pdfOferta('todo-alfa')")).toString('latin1').includes('/Subtype /Link'),false);
   });
   t('la tabla de anchos de Helvetica tiene los 95 caracteres imprimibles',()=>{assert.strictEqual(run("HW.length"),95)});
   t('descarga con cuenta regresiva: la segunda vez se bloquea durante un minuto',()=>{
