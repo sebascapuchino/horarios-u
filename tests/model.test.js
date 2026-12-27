@@ -45,7 +45,8 @@ t('fasesCalc calcula las fechas hacia atrás desde la inscripción',()=>{
   assert.strictEqual(f.find(x=>x.id==='inscripcion').fecha.slice(0,10),'2027-03-15');
 });
 t('importCorreos asigna correos por nombre o id y reporta los que no coinciden',()=>{
-  const r=JSON.parse(run("JSON.stringify(importCorreos('nombre,correo\\\\nLaura Méndez,LAURA@Ejemplo.com\\\\npablo-rivas;pablo@ejemplo.com\\\\nAlguien Más,x@y.com'))"));
+  const csv=['nombre,correo','Laura Méndez,LAURA@Ejemplo.com','pablo-rivas;pablo@ejemplo.com','Alguien Más,x@y.com'].join(String.fromCharCode(10));
+  const r=run("importCorreos("+JSON.stringify(csv)+")");
   assert.strictEqual(r.n,2);assert.deepStrictEqual(r.miss,['Alguien Más']);
   assert.strictEqual(run("docOf('laura-mendez').correo"),'laura@ejemplo.com');
 });
