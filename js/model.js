@@ -31,8 +31,9 @@ function ensureModel(){shape();
  const P=DB.periodoActivo;DB.disp[P]=DB.disp[P]||{};
  DB.docentes.forEach(d=>{if(!DB.disp[P][d.id])DB.disp[P][d.id]={estado:'prellenado',bloques:prefill(d.id),confirmadoEn:null}})}
 const _ingest0=ingest;
-ingest=function(parsed,mode,src){const keep=mode==='replace'?{docentes:DB.docentes,disp:DB.disp,periodos:DB.periodos,periodoActivo:DB.periodoActivo,reclamos:DB.reclamos}:null;
- const r=_ingest0(parsed,mode,src);if(keep)Object.assign(DB,keep);ensureModel();save();return r};
+ingest=function(parsed,mode,src){const keep=mode==='replace'?{docentes:DB.docentes,disp:DB.disp,periodos:DB.periodos,periodoActivo:DB.periodoActivo,reclamos:DB.reclamos}:null,salones=mode==='replace'?DB.rooms.filter(r=>r.parent):[];
+ const r=_ingest0(parsed,mode,src);if(keep)Object.assign(DB,keep);
+ salones.forEach(s=>{if(roomObj(s.parent)&&!roomObj(s.code))DB.rooms.push(s)});ensureModel();save();return r};
 function availBad(o){const x=o.docenteId&&dispOf(o.docenteId);if(!x||x.estado==='prellenado'||o.s==null)return null;
  const bad=bloquesDe(o).filter(k=>!x.bloques[k]);return bad.length?bad.map(blockLabel).join(', '):null}
 function cycleBloque(id,k){const x=dispOf(id);if(!x)return;const nx={N:'D',D:'P',P:'N'}[x.bloques[k]||'N'];if(nx==='N')delete x.bloques[k];else x.bloques[k]=nx;
@@ -51,3 +52,13 @@ function aprobarReclamo(id,ok){const r=DB.reclamos.find(x=>x.id===id);if(!r)retu
 function mensajeRecordatorio(){const p=periodoActivo()||{},f=fasesCalc(p).find(x=>x.id==='generacion');
  return `Hola. Estamos preparando la oferta académica ${p.nombre||''}. Por favor ingresa a HorariosU, revisa tu disponibilidad y confírmala${f&&f.fecha?' antes del '+f.fecha.toLocaleDateString('es-VE'):''}. Así podremos publicar los horarios con tiempo para que los estudiantes armen los suyos sin prisa. ¡Gracias!`}
 const ofertaPublica=db=>({subjects:db.subjects,offers:db.offers,rooms:db.rooms,periodos:db.periodos,periodoActivo:db.periodoActivo,meta:db.meta,lista:(db.docentes||[]).map(d=>({id:d.id,nombre:d.nombre,dept:d.dept}))});
+/* Modalidad y salones dentro de un espacio (p. ej. los salones de una escuela externa). */
+const MODS=[['Presencial','Presencial'],['Semipresencial','Híbrida'],['En línea','En línea']];
+const modLabel=v=>(MODS.find(x=>x[0]===v)||[v,v])[1];
+const hijosDe=c=>DB.rooms.filter(r=>r.parent===c);
+function addSalon(parent,nombre){const p=roomObj(parent),n=(nombre||'').trim();if(!p||p.parent||!n)return null;const code=parent+' › '+n;if(roomObj(code))return null;
+ DB.rooms.push({code,name:code,kind:p.kind,multi:false,parent,capacidad:CAP_DEF});return code}
+function setModMateria(code,mod){DB.offers.forEach(o=>{if(o.code===code)o.mod=mod})}
+const _analyze0=analyze;
+analyze=function(){const a=_analyze0(),padres=new Set(DB.rooms.filter(r=>r.parent).map(r=>r.parent));
+ DB.offers.forEach(o=>{if(o.room&&padres.has(o.room)&&o.mod!=='En línea'){const i={sev:'warn',kind:'salon',ids:[o.id],title:'Falta el salón',text:`«${o.name} ${o.sec}» está en ${roomName(o.room)}, que tiene salones definidos, pero no tiene un salón específico asignado.`};a.issues.push(i);(a.by[o.id]=a.by[o.id]||[]).push(i)}});return a};

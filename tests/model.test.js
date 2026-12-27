@@ -66,4 +66,23 @@ t('resumenDisp cuenta los estados',()=>{
 t('la oferta pública no incluye correos ni uids',()=>{
   const s=run("JSON.stringify(ofertaPublica(DB))");assert.ok(!s.includes('@'));assert.ok(!s.includes('uid1'));
 });
+t('salones dentro de un lugar: se crean, avisan si falta elegir uno y se conservan al reimportar',()=>{
+  run("DB.rooms.push({code:'Escuela X',name:'Escuela X',kind:'ext',multi:false});DB.offers[0].room='Escuela X'");
+  const avisos=()=>run("analyze().issues.filter(i=>i.kind==='salon').length");
+  assert.strictEqual(avisos(),0);
+  assert.strictEqual(run("addSalon('Escuela X','Salón 2')"),'Escuela X › Salón 2');
+  assert.strictEqual(run("addSalon('Escuela X','Salón 2')"),null);
+  assert.strictEqual(avisos(),1);
+  run("DB.offers[0].room='Escuela X › Salón 2'");assert.strictEqual(avisos(),0);
+  const base=run("DB.rooms.find(r=>!r.parent&&r.code!=='Escuela X').code");
+  run("addSalon("+JSON.stringify(base)+",'Salón A')");
+  run("ingest(parseMD("+JSON.stringify(read('data/ejemplo.md'))+"),'replace','Datos 2026-2')");
+  assert.strictEqual(run("!!roomObj("+JSON.stringify(base+' › Salón A')+")"),true);
+  assert.strictEqual(run("!!roomObj('Escuela X › Salón 2')"),false);
+});
+t('modalidad: setModMateria cambia todas las secciones de la materia',()=>{
+  const code=run("DB.offers[0].code");run("setModMateria('"+code+"','En línea')");
+  assert.strictEqual(run("DB.offers.filter(o=>o.code==='"+code+"').every(o=>o.mod==='En línea')"),true);
+  assert.strictEqual(run("modLabel('Semipresencial')"),'Híbrida');
+});
 console.log(n+' pruebas OK');
