@@ -1,11 +1,64 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Lectura pública; escritura solo para los administradores (cámbialos por tus correos).
-    match /horariosU/{doc} {
-      allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.email in ['admin@tu-dominio.com'];
+
+    // Cambia estos correos por los de los administradores (los mismos de js/config.js).
+    function admin() {
+      return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email.lower() in ['admin@tu-dominio.com'];
+    }
+    function esDocente() {
+      return request.auth != null
+          && exists(/databases/$(database)/documents/verificados/$(request.auth.uid));
+    }
+    function miDocente() {
+      return get(/databases/$(database)/documents/verificados/$(request.auth.uid)).data.docenteId;
+    }
+    function dispAbierta() {
+      return get(/databases/$(database)/documents/oferta/actual).data.dispAbierta == true;
+    }
+
+    // Oferta (materias, secciones, aulas). Pública solo cuando está publicada.
+    match /oferta/{id} {
+      allow read: if admin() || esDocente() || resource.data.publicada == true;
+      allow write: if admin();
+    }
+
+    // Perfiles de docentes. Cada docente lee solo el suyo. Con la consulta
+    // where('correo','==', su correo) puede encontrar su perfil para verificarse.
+    match /docentes/{id} {
+      allow read: if admin() || (esDocente() && miDocente() == id);
+      allow list: if request.auth != null && request.auth.token.email_verified == true
+                  && resource.data.correo == request.auth.token.email.lower();
+      allow write: if admin();
+    }
+
+    // Disponibilidad por período: el docente edita solo la suya y solo mientras está abierta.
+    match /disp/{id} {
+      allow read: if admin() || (esDocente() && resource.data.docenteId == miDocente());
+      allow create, update: if admin()
+        || (esDocente() && dispAbierta()
+            && request.resource.data.docenteId == miDocente()
+            && id == request.resource.data.periodo + '__' + miDocente());
+      allow delete: if admin();
+    }
+
+    // Vínculo cuenta-docente. Se crea solo si el correo verificado coincide con el del perfil, o lo aprueba un admin.
+    match /verificados/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if admin();
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && get(/databases/$(database)/documents/docentes/$(request.resource.data.docenteId)).data.correo
+           == request.auth.token.email.lower();
+    }
+
+    // Solicitudes de vinculación (cuando el correo no está registrado).
+    match /reclamos/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.estado == 'pendiente';
+      allow write: if admin();
     }
   }
 }

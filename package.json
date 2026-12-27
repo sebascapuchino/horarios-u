@@ -1,9 +1,9 @@
 {
   "name": "horarios-u",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gestión de horarios, docentes y espacios con detección de conflictos",
   "scripts": {
-    "test": "node tests/core.test.js && node tests/ui.smoke.test.js"
+    "test": "node tests/core.test.js && node tests/model.test.js && node tests/ui.smoke.test.js"
   },
   "license": "MIT"
 }

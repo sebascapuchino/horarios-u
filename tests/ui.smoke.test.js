@@ -1,18 +1,16 @@
-/* Renderiza todas las vistas y modales con un DOM simulado para detectar errores de ejecución. */
-const vm=require('vm'),fs=require('fs'),path=require('path');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-const els={};const mk=s=>els[s]=els[s]||{innerHTML:'',value:'',checked:false,style:{},scrollTop:0,textContent:'',remove(){},focus(){}};
-const doc={documentElement:{dataset:{}},querySelector:s=>s==='#mb'?null:mk(s),querySelectorAll:()=>[],createElement:()=>({style:{},set innerHTML(v){}}),body:{appendChild(){}},addEventListener(){}};
-const ctx=vm.createContext({document:doc,window:{},localStorage:{getItem:()=>null,setItem(){}},fetch:async()=>({text:async()=>read('data/ejemplo.md')}),console,setTimeout,clearTimeout,confirm:()=>true,alert:console.log,print(){},Blob:class{},URL:{createObjectURL:()=>''}});
-vm.runInContext(['js/core.js','js/store.js','js/ui.js'].map(read).join('\n;'),ctx);
-const run=c=>vm.runInContext(c,ctx);
+/* Renderiza todas las vistas y modales (administración y portal del docente) con un DOM simulado. */
+const {load,read}=require('./helpers');
+const {run,raw}=load(['js/core.js','js/model.js','js/store.js','js/ui.js','js/portal.js'],{});
 (async()=>{
   await new Promise(r=>setTimeout(r,20));
-  run("view='panel';render()");
-  await run("loadSample()");
-  let n=0;
-  for(const v of ['panel','materias','docentes','espacios','horario','conflictos','sim','datos']){run(`view='${v}';render()`);n++}
-  for(const vi of ['day','room','prof','week']){run(`F.vista='${vi}';view='horario';render()`);n++}
-  run("openSubject('0101');openOffer(DB.offers[0].id);openProf('Laura Méndez');openRoom('201');openAuto();addRoom();addProf();showSug&&0");n+=6;
+  await raw("loadSample()");
+  let n=0;const v=c=>{run(c);n++};
+  for(const k of ['panel','materias','docentes','espacios','horario','conflictos','sim','datos','periodos','disponibilidad'])v(`view='${k}';render()`);
+  for(const vi of ['day','room','prof','week'])v(`F.vista='${vi}';view='horario';render()`);
+  v("openSubject('0101');openOffer(DB.offers[0].id);openDocente(DB.docentes[0].id);openRoom('201');openAuto();addRoom();addProf();recordatorio()");
+  v("verComo(DB.docentes[0].id)");
+  for(const k of ['mi_perfil','mi_horario','mi_disp','mi_estud'])v(`view='${k}';render()`);
+  v("clickBloque(LS.docenteId,'M1');confirmarMi(LS.docenteId)");
+  v("verComo('')");
   console.log(n+' vistas y modales renderizados sin errores');
 })().catch(e=>{console.error(e);process.exit(1)});
