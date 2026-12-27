@@ -8,6 +8,10 @@ const {run,raw}=load(['js/core.js','js/model.js','js/store.js','js/ui.js','js/po
   for(const k of ['panel','materias','docentes','espacios','horario','conflictos','sim','datos','periodos','disponibilidad'])v(`view='${k}';render()`);
   for(const vi of ['day','room','prof','week'])v(`F.vista='${vi}';view='horario';render()`);
   v("openSubject('0101');openOffer(DB.offers[0].id);openDocente(DB.docentes[0].id);openRoom('201');openAuto();addRoom();addProf();recordatorio()");
+  v("localStorage.getItem=()=>'grid';view='disponibilidad';render()");
+  const h=run("V.disponibilidad()");if(!h.includes('dcard')||!h.includes('@'))throw new Error('La cuadrícula de disponibilidad no se renderizó');
+  const g=run("grid([{label:'Lun',items:[]},{label:'Mar',items:[]}])");if((g.match(/minmax/g)||[]).length<2)throw new Error('Las columnas del calendario no ocupan todo el ancho');
+  v("localStorage.getItem=()=>null");
   v("verComo(DB.docentes[0].id)");
   for(const k of ['mi_perfil','mi_horario','mi_disp','mi_estud'])v(`view='${k}';render()`);
   v("clickBloque(LS.docenteId,'M1');confirmarMi(LS.docenteId)");

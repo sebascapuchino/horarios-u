@@ -89,11 +89,16 @@ function openDocente(id){const d=docOf(id);if(!d)return;const x=dispOf(id)||{est
  <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" onclick="confirmarMi('${n}')">Marcar como confirmada</button>${d.estado!=='verificado'?`<button class="btn s g" onclick="setDoc('${n}','estado','verificado')">Marcar cuenta como verificada</button>`:''}${offs.length?'':`<button class="btn s r" onclick="delDocente('${n}')">Eliminar docente</button>`}</p>`)}
 function setDoc(id,k,v){const d=docOf(id);if(!d)return;d[k]=v;save();render();openDocente(id)}
 function delDocente(id){if(!confirm('¿Eliminar este docente?'))return;DB.docentes=DB.docentes.filter(d=>d.id!==id);Object.values(DB.disp).forEach(m=>delete m[id]);save();closeModal();render()}
-V.disponibilidad=()=>{shape();const r=resumenDisp(),done=r.confirmado+r.modificado,L=DB.docentes.filter(d=>!F.dept||d.dept===F.dept).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+const dispVista=()=>{try{return localStorage.getItem('hu_dispvista')==='grid'?'grid':'lista'}catch(e){return 'lista'}};
+function setDispVista(v){try{localStorage.setItem('hu_dispvista',v)}catch(e){}render()}
+const PUNTO={prellenado:'warn',confirmado:'ok',modificado:'info'};
+V.disponibilidad=()=>{shape();const r=resumenDisp(),done=r.confirmado+r.modificado,vista=dispVista(),L=DB.docentes.filter(d=>!F.dept||d.dept===F.dept).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+ const lista=`<div class="card"><table><tr><th>Docente</th><th>Departamento</th><th>Estado</th><th>Bloques</th><th>Correo</th></tr>${L.map(d=>{const x=dispOf(d.id);return `<tr class="click" onclick="openDocente('${qs(d.id)}')"><td>${esc(d.nombre)}</td><td>${esc(d.dept||'')}</td><td>${stChip(ESTADO_X,x?x.estado:'prellenado')}</td><td>${nBloques(d.id)}</td><td>${d.correo?esc(d.correo):'<span class="sub">—</span>'}</td></tr>`}).join('')}</table></div>`;
+ const cuadricula=`<div class="cards dcards">${L.map(d=>{const e=(dispOf(d.id)||{estado:'prellenado'}).estado;return `<div class="card click dcard" onclick="openDocente('${qs(d.id)}')" title="${esc(d.correo||'Sin correo registrado')}"><div class="dtop" title="${esc(ESTADO_X[e][0])}"><span class="dot ${PUNTO[e]}"></span>${nBloques(d.id)} bloques</div><div class="dn">${esc(d.nombre)}</div><div class="dd">${esc(d.dept||'Sin departamento')}</div><div class="dm"><span class="at ${d.correo?'ok':'no'}">@${d.correo?'✓':'✕'}</span><span>${esc(ESTADO_X[e][0])}</span></div></div>`}).join('')}</div>`;
  return head('Disponibilidad de docentes',`Período ${esc((periodoActivo()||{}).nombre||'')} · ${dispAbierta()?'abierta':'cerrada'}`,`<button class="btn" onclick="recordatorio()">Mensaje de recordatorio</button>`)+
  `<div class="stats">${statBox(done,'Confirmaron','ok')}${statBox(r.prellenado,'Sin confirmar','warn')}${statBox((r.total?Math.round(done/r.total*100):0)+'%','Avance')}</div>
- <div class="bar"><div><label>Departamento</label><select onchange="setF('dept',this.value)">${opt(deptList(),F.dept,'Todos')}</select></div></div>
- <div class="card"><table><tr><th>Docente</th><th>Departamento</th><th>Estado</th><th>Bloques</th><th>Correo</th></tr>${L.map(d=>{const x=dispOf(d.id);return `<tr class="click" onclick="openDocente('${qs(d.id)}')"><td>${esc(d.nombre)}</td><td>${esc(d.dept||'')}</td><td>${stChip(ESTADO_X,x?x.estado:'prellenado')}</td><td>${nBloques(d.id)}</td><td>${d.correo?esc(d.correo):'<span class="sub">—</span>'}</td></tr>`}).join('')}</table></div>`};
+ <div class="bar"><div><label>Departamento</label><select onchange="setF('dept',this.value)">${opt(deptList(),F.dept,'Todos')}</select></div><div class="seg" role="group" aria-label="Vista"><button class="${vista==='lista'?'on':''}" onclick="setDispVista('lista')">Lista</button><button class="${vista==='grid'?'on':''}" onclick="setDispVista('grid')">Cuadrícula</button></div></div>
+ ${vista==='grid'?cuadricula:lista}`};
 function recordatorio(){const pend=DB.docentes.filter(d=>{const x=dispOf(d.id);return !x||x.estado==='prellenado'}),t=mensajeRecordatorio();
  modal(`<div class="mh"><h2>Mensaje de recordatorio</h2><button class="x" onclick="closeModal()">×</button></div><p class="sub">Cópialo y envíalo por WhatsApp o correo. Pendientes: ${pend.length} de ${DB.docentes.length}.</p><textarea id="rm_t">${esc(t)}</textarea><p><button class="btn" onclick="copiarTxt()">Copiar mensaje</button></p><h3>Docentes pendientes</h3><p>${pend.map(d=>`<span class="chip">${esc(d.nombre)}</span>`).join('')||'<span class="sub">Ninguno</span>'}</p>`)}
 function copiarTxt(){const t=$('#rm_t');t.select&&t.select();try{navigator.clipboard.writeText(t.value);toast('Mensaje copiado')}catch(e){toast('Selecciona el texto y cópialo')}}
@@ -104,6 +109,8 @@ V.periodos=()=>{shape();const p=periodoActivo()||{nombre:'',inscripcion:'',fase:
 function setPeriodo(k,v){const p=periodoActivo();if(!p)return;p[k]=v;save();render()}
 function setOffset(id,v){const p=periodoActivo();p.offsets=p.offsets||{};p.offsets[id]=Math.max(0,+v||0);save();render()}
 
+const _grid0=grid;
+grid=function(cols,op){return _grid0(cols,op).replace(/grid-template-columns:48px ([^"]*)"/,(m,a)=>'grid-template-columns:48px '+a.replace(/([0-9]+)px/g,'minmax($1px,1fr)')+'"')};
 const _openRoom0=openRoom;
 openRoom=function(c){_openRoom0(c);const m=document.querySelector('.modal');if(m&&m.insertAdjacentHTML){const r=roomObj(c);m.insertAdjacentHTML('beforeend',`<div class="fl" style="margin-top:14px"><div><label>Capacidad (personas)</label><input type="number" min="1" value="${r.capacidad||CAP_DEF}" onchange="setCap('${qs(c)}',this.value)"></div></div>`)}};
 function setCap(c,v){const r=roomObj(c);r.capacidad=Math.max(1,+v||CAP_DEF);save();toast('Capacidad guardada')}
